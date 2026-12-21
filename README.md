@@ -19,7 +19,7 @@ Results are candidates for a person to check. They are not proof of identity.
 
 "Try it with the demo videos" on the page runs a real match, not a stored result. To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
 
-The first run downloads a 48 MB face model from the same site and checks its SHA-256. It is AdaFace IR-18 with weights stored at half precision (`scripts/shrink_adaface.py`); on 200 test faces its output matched the original with similarity above 0.9999.
+The first run downloads a 48 MB face model from the same site and from jsDelivr and checks its SHA-256. It is AdaFace IR-18 with weights stored at half precision (`scripts/shrink_adaface.py`); on 200 test faces its output matched the original with similarity above 0.9999.
 
 ## Run the full version
 
