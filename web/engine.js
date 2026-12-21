@@ -5,7 +5,7 @@ import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/o
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 ort.env.logLevel = "error";
 const YUNET = "models/yunet.onnx";
-const ADAFACE = "models/adaface/", ADAFACE_PIECES = 12, ADAFACE_BYTES = 48098545;   // made by scripts/shrink_adaface.py
+const ADAFACE = "models/adaface/", ADAFACE_PIECES = 46, ADAFACE_BYTES = 48098545;   // made by scripts/shrink_adaface.py
 const ADAFACE_SHA256 = "db32cbf39439368e760e56592902d1cb50cc14cb996f256c022899efaa3c2dcb";
 
 export const RULE = {
@@ -20,7 +20,7 @@ const unit = v => { const n = Math.sqrt(dot(v, v)) || 1; return v.map(x => x / n
 
 const CACHE = "face-models-v3";
 let yunet, adaface;
-async function piece(url, store, onBytes) {          // one 4 MiB piece: saved copy, or download with up to 5 attempts
+async function piece(url, store, onBytes) {          // one 1 MiB piece: saved copy, or download with up to 8 attempts
   const hit = await store?.match(url);
   if (hit) { const b = await hit.arrayBuffer(); onBytes(b.byteLength); return b; }
   for (let attempt = 1; ; attempt++) {
@@ -38,7 +38,7 @@ async function piece(url, store, onBytes) {          // one 4 MiB piece: saved c
       return buf;
     } catch (e) {
       onBytes(-got);
-      if (attempt === 5) throw new Error("The connection dropped. What was downloaded is kept, so trying again continues from there.");
+      if (attempt === 8) throw new Error("The connection dropped. What was downloaded is kept, so trying again continues from there.");
       await new Promise(ok => setTimeout(ok, 1000 * attempt));
     } finally { clearTimeout(timer); }
   }
@@ -49,7 +49,7 @@ async function download(onProgress) {
   const out = new Array(ADAFACE_PIECES);
   let next = 0, got = 0;
   const worker = async () => { while (next < ADAFACE_PIECES) { const i = next++; out[i] = await piece(ADAFACE + String(i).padStart(2, "0"), store, n => { got += n; onProgress(Math.min(1, got / ADAFACE_BYTES)); }); } };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker(), worker(), worker()]);
   const buf = await new Blob(out).arrayBuffer();
   const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map(b => b.toString(16).padStart(2, "0")).join("");
   if (hash !== ADAFACE_SHA256) { await globalThis.caches?.delete(CACHE); throw new Error("The downloaded face model is damaged. Try again."); }
