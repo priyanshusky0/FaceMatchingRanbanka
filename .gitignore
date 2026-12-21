@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.env
+
+# never commit videos, faces or weights
+data/
+crossmatch_out/
+models/*
+!models/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.dav
+*.jpg
+*.png
+*.pth
+*.onnx
+*.safetensors
+
+# the web page's own files
+!web/demo/*.mp4
+!web/models/yunet.onnx

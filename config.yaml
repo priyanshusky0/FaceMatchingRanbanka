@@ -1,0 +1,73 @@
+# Every threshold used by the pipeline.
+
+server:
+  max_upload_mb: 2048              # per video
+  max_videos: 12                   # per run
+
+ingest:
+  ffmpeg: ffmpeg
+  ffprobe: ffprobe
+  video_encoder: auto              # auto = Apple VideoToolbox when available; libx264 = software
+  default_raw_stream_fps: 25       # raw .h264/.h265 streams carry no frame rate
+  x264_preset: veryfast
+  x264_crf: 18
+  timeout_s: 1800
+
+detection:
+  person_detector: rfdetr_nano     # rfdetr_nano | rfdetr_small (needs its own weights)
+  person_threshold: 0.45
+  device: auto                     # auto | cpu | mps | cuda
+  base_fps: 5.0                    # frames analysed per second of video
+  max_side: 1280                   # frames are downscaled to this before person detection
+
+tracking:
+  lost_track_buffer_s: 4.0
+  track_activation_threshold: 0.5
+  minimum_consecutive_frames: 2
+  minimum_iou_threshold: 0.1
+  high_conf_det_threshold: 0.55
+  embed_every: 5                   # body appearance on every 5th analysed frame (for split/stitch)
+  split: {enabled: true, window: 4, min_side: 2, max_cross: 0.60, min_drop: 0.30}
+  stitch: {min_cos: 0.78, min_cos_far: 0.86, max_gap_s: 8.0, max_overlap_s: 0.6}
+  overlap_uncertain: 0.6           # faces are not used while two people's boxes overlap this much
+  static_pixel_change: 0.03        # "people" whose pixels never change (posters) are dropped
+  static_min_duration_s: 10
+
+faces:
+  score_threshold: 0.6
+  nms_threshold: 0.3
+  upper_body_fraction: 0.55
+  min_face_px: 12
+
+quality:
+  weights: {sharpness: 0.22, pose: 0.22, illumination: 0.16, resolution: 0.18, occlusion: 0.14, detector: 0.08}
+  sharpness_ref: 120.0
+  ied_low_px: 20                   # inter-eye distance below this: Low reliability
+  ied_good_px: 60
+  ied_min_id_px: 12
+  pose_falloff_deg: 45
+
+flags:
+  clip_model: ViT-B-32
+  clip_pretrained: laion2b_s34b_b79k
+  thresholds: {mask: 0.6, helmet: 0.6, cap: 0.6, sunglasses: 0.6, face_not_visible: 0.3}   # flag_calibration.json overrides some
+  partial_edge_px: 2
+  extreme_pose_deg: 50
+  motion_blur_sharpness: 25
+  backlit_asymmetry: 0.35
+  reliability:
+    low_if_any: [overlap_uncertain, face_not_visible, mask, helmet, partial_face, low_resolution, too_small_for_id]
+    medium_if_any: [cap, sunglasses, motion_blur, backlit, extreme_pose]
+
+match:
+  # cosine -> 0-100 score: logistic centred on a reference cosine (95th percentile of different-person pairs on ATM CCTV)
+  face_cos_ref: 0.356
+  face_cos_scale: 0.097
+  body_cos_ref: 0.765
+  body_cos_scale: 0.088
+  face_weight: 0.75                # fused = face_weight * face + (1 - face_weight) * body
+  face_min: 85                     # a pair is linked only with face >= this ...
+  fused_min: 75                    # ... and fused >= this ...
+  join_face_min: 80                # ... and joins a group only if it matches every member at least this well
+  body_only_min: 60                # clothing-only similarity shown separately, never grouped
+  top_faces: 5

@@ -1,0 +1,21 @@
+{
+  "platt": {
+    "mask": {
+      "a": 1.097,
+      "b": -1.5696
+    },
+    "helmet": {
+      "a": 0.6185,
+      "b": -1.8885
+    },
+    "face_not_visible": {
+      "a": 0.9458,
+      "b": 0.5643
+    }
+  },
+  "thresholds": {
+    "mask": 0.59,
+    "helmet": 0.64,
+    "face_not_visible": 0.4
+  }
+}

@@ -1,0 +1,88 @@
+# Find the same person across videos
+
+Give it several CCTV videos. It finds the people who appear in more than one of them and shows where, with a match score.
+
+There are two versions in this repository:
+
+- **Web page** in [`web/`](web/): deploys to Vercel. Visitors choose videos and the matching runs in their own browser, so no video is uploaded. Compares faces only.
+- **Full version** in [`crossmatch/`](crossmatch/): runs on your computer. Also follows each person, compares clothing, rejects masks and backs of heads, and reads most DVR formats.
+
+Results are candidates for a person to check. They are not proof of identity.
+
+**[How it works: the model at every stage, how people are compared, and where things are stored](docs/HOW_IT_WORKS.md)**
+
+## Put the web page on Vercel
+
+1. In Vercel choose **Add New > Project** and import this repository.
+2. Set **Root Directory** to `web`. Leave the framework as **Other**, with no build command.
+3. Deploy. No environment variables are needed.
+
+"Try it with the demo videos" on the page runs a real match, not a stored result. To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
+
+The first run downloads the 96 MB face model from Hugging Face and checks its SHA-256.
+
+## Run the full version
+
+Needs Python 3.12 and FFmpeg.
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/download_models.py        # about 1.1 GB, each file checked by SHA-256
+python -m crossmatch serve               # then open http://127.0.0.1:8100
+```
+
+Or from the command line:
+
+```bash
+python -m crossmatch match camera1.mp4 camera2.mp4 --out result
+```
+
+It has no login, so it only listens on your own computer. Do not expose it to a network as it is.
+
+Tests: `pip install -r requirements-dev.txt && pytest`
+
+## Test results
+
+Public [ChokePoint](https://arma.sourceforge.net/chokepoint/) footage, where the true identity of all 25 people is known. Each row compares two separate recordings.
+
+| Version | Recordings | Matched correctly | Wrong matches |
+|---|---|---|---|
+| Web page | P1E_S1_C1 and P1E_S3_C3 | 23 of 25 | 0 |
+| Web page | P1E_S1_C2 and P1E_S3_C2 | 25 of 25 | 0 |
+| Full version | P1E_S1_C1 and P1E_S3_C3 | 23 of 25 | 0 |
+
+People walk towards the camera one after another in this footage, so it is easier than a crowded or overhead view.
+
+Inserted-person test: a scene of one person is placed inside a completely different video, then searched for using another recording of the same person.
+
+| Test | Full version | Web page |
+|---|---|---|
+| Public ATM footage, steep overhead camera | Found in the inserted part, score 95.7 | Not found: no usable face |
+| The same video without the insert | No match, as expected | No match |
+| Animated demo in this repository | Found, score 87.1 | Found, score 94.1 |
+| Animated demo without the insert | No match to her, as expected | No match to her, as expected |
+
+ATM and ChokePoint footage is not included here because of its licence terms.
+
+## Limits
+
+- It needs a reasonably clear face in both videos. People who are masked, turned away, blurred or very small are missed.
+- When two people cross, a track can pick up the wrong person's face.
+- Look-alikes can be matched by mistake. Always compare the pictures yourself.
+- The tests are small and do not cover night footage or every camera angle.
+
+## Licences
+
+| Model | Used for | Licence |
+|---|---|---|
+| RF-DETR Nano | Finding people | Apache-2.0 |
+| YuNet | Finding faces | MIT |
+| SFace | Straightening faces | Apache-2.0 |
+| AdaFace IR-18 | Comparing faces | MIT code. The weights were trained on WebFace4M, which is for **non-commercial research only**. |
+| OSNet-AIN | Comparing clothing | MIT. Trained on MSMT17, a research dataset. |
+| OpenCLIP ViT-B/32 | Judging faces | MIT |
+
+Commercial or operational use needs a face model with suitable terms. Model files are downloaded, not included, except YuNet in `web/models/`. `crossmatch/osnet_ain.py` is adapted from Torchreid; see [THIRD_PARTY.md](THIRD_PARTY.md). The demo clips are from Blender open films; see [credits](web/demo/CREDITS.md).
+
+Face matching handles sensitive personal data. Only use videos you are allowed to process.

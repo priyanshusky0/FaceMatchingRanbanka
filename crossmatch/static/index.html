@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Same person across videos</title>
+<style>
+:root{--bg:#f5f6f4;--card:#fff;--ink:#1b2420;--soft:#5d6963;--line:#d8ddd9;--accent:#17614a;--on:#fff;--bad:#a3281e}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1b2220;--ink:#e8edea;--soft:#9aa7a0;--line:#313b37;--accent:#62c39f;--on:#0e1512;--bad:#ff9a8f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:40px 16px 80px}h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:36px 0 12px}
+p{margin:0 0 12px;max-width:65ch}.soft{color:var(--soft)}.bad{color:var(--bad)}[hidden]{display:none!important}
+label.drop{display:block;border:2px dashed var(--line);border-radius:8px;background:var(--card);padding:32px 16px;text-align:center;cursor:pointer}
+label.drop:hover,label.drop.over,label.drop:focus-within{border-color:var(--accent)}label.drop input{position:absolute;opacity:0;width:1px;height:1px}
+button{font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:8px 16px;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
+ul{list-style:none;padding:0;margin:0}li.v{padding:10px 0;border-bottom:1px solid var(--line)}li.v div{display:flex;justify-content:space-between;gap:16px;overflow-wrap:anywhere}
+progress{width:100%;height:6px;accent-color:var(--accent)}
+.group{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}.group h3{margin:0 0 12px;font-size:17px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.person{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;padding:0;text-align:left;overflow:hidden;background:none}.person img{display:block;width:100%;height:170px;object-fit:contain;background:#000}
+.person span{display:block;padding:8px;font-size:14px;overflow-wrap:anywhere}
+dialog{border:0;border-radius:8px;padding:16px;width:min(900px,94vw);background:var(--card);color:var(--ink)}dialog::backdrop{background:#000b}video{width:100%;max-height:70vh;background:#000;margin-bottom:12px}
+</style>
+</head>
+<body><main>
+<h1>Same person across videos</h1>
+<p class="soft">Choose two or more videos. You get the people who appear in more than one of them. Everything stays on this computer.</p>
+<section id="pick">
+  <label class="drop" id="drop"><input type="file" id="files" multiple accept="video/*,.dav,.h264,.264,.h265,.265,.hevc,.ts,.mts,.vob"><strong>Choose videos</strong><br><span class="soft">or drop them here</span></label>
+  <ul id="chosen"></ul>
+  <div class="row"><button class="main" id="go" disabled>Find the same people</button><span id="note" class="bad" role="alert"></span></div>
+</section>
+<section id="work" hidden><h2 id="state" aria-live="polite"></h2><ul id="videos"></ul></section>
+<section id="out" hidden>
+  <h2 id="count"></h2><p class="soft">These are candidates, not identifications. Open each view and compare before relying on a match. People whose face is covered, turned away or very small can be missed.</p>
+  <div id="groups"></div>
+  <div id="maybe" hidden><h2>Similar clothing only</h2><p class="soft">No usable face on at least one side, so these are weak hints and are not grouped.</p><div id="pairs"></div></div>
+  <div class="row"><button id="again">Start again</button><button id="del">Delete these videos and faces</button></div>
+</section>
+<dialog id="dlg"><video id="player" controls playsinline></video><button id="close">Close</button></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id);let files=[],run=location.hash.slice(1),data=null;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mmss=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+const fail=async r=>{const j=await r.json().catch(()=>({}));return typeof j.detail==="string"?j.detail:"The server returned an error ("+r.status+")."};
+function choose(list){files=[...files,...list];$("chosen").replaceChildren(...files.map((f,i)=>{const li=el("li","v"),d=el("div");d.append(el("span","",f.name));const b=el("button","","Remove");b.onclick=()=>{files.splice(i,1);choose([])};d.append(b);li.append(d);return li}));$("go").disabled=files.length<2;$("note").textContent=""}
+$("files").onchange=e=>{choose(e.target.files);e.target.value=""};
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");choose(e.dataTransfer.files)};
+$("go").onclick=async()=>{$("go").disabled=true;$("go").textContent="Uploading…";try{const fd=new FormData();files.forEach(f=>fd.append("files",f));const r=await fetch("/api/runs",{method:"POST",body:fd});if(!r.ok)throw Error(await fail(r));run=(await r.json()).id;location.hash=run;poll()}catch(e){$("note").textContent=e.message;$("go").disabled=false}$("go").textContent="Find the same people"};
+async function poll(){$("pick").hidden=true;$("work").hidden=false;try{const r=await fetch("/api/runs/"+run);if(r.status===404){reset("That run no longer exists.");return}if(!r.ok)throw 0;data=await r.json()}catch{$("state").textContent="Lost contact with the program. Retrying…";return setTimeout(poll,3000)}
+ $("state").textContent={queued:"Waiting for another run to finish",processing:"Processing",done:"Finished",failed:"Could not finish"}[data.state]||data.state;
+ $("videos").replaceChildren(...data.videos.map(v=>{const li=el("li","v"),d=el("div");d.append(el("span","",v.name),el("span",v.state==="failed"?"bad":"soft",v.message||v.state));li.append(d);if(v.state==="processing"){const p=el("progress");p.max=1;p.value=v.progress;p.setAttribute("aria-label",v.name);li.append(p)}return li}));
+ if(data.state==="done")show(data.result);else if(data.state==="failed"){$("state").textContent="Could not finish: "+data.error;$("out").hidden=false;$("count").textContent="No result"}else setTimeout(poll,1000)}
+function card(p){const b=el("button","person"),i=el("img");i.src=`/api/runs/${run}/people/${p.video}/${p.track}`;i.alt="Person in "+p.video_name;b.append(i,el("span","",`${p.video_name}, ${mmss(p.first_s)} to ${mmss(p.last_s)}`));b.onclick=()=>{$("player").src=`/api/runs/${run}/videos/${p.video}`;$("player").onloadedmetadata=()=>{$("player").currentTime=p.seek_s};$("dlg").showModal()};return b}
+function box(title,ps){const g=el("div","group"),d=el("div","people");d.append(...ps.map(card));g.append(el("h3","",title),d);return g}
+function show(r){$("out").hidden=false;const n=r.groups.length;$("count").textContent=n===0?"No one was matched across these videos":n===1?"1 person appears in more than one video":n+" people appear in more than one video";
+ $("groups").replaceChildren(...r.groups.map((g,i)=>box(`Person ${i+1}: ${g.videos} videos, match score ${g.min_score===g.max_score?g.max_score:g.min_score+" to "+g.max_score} of 100`,g.members.map(m=>r.people[m]))));
+ $("maybe").hidden=!r.body_only.length;$("pairs").replaceChildren(...r.body_only.map(e=>box(`Clothing score ${e.score} of 100`,[r.people[e.a],r.people[e.b]])))}
+function reset(m){history.replaceState(null,"","/");run="";files=[];choose([]);$("pick").hidden=false;$("work").hidden=$("out").hidden=true;$("note").textContent=m||""}
+$("again").onclick=()=>reset();$("del").onclick=async()=>{if(!confirm("Delete the uploaded videos and face images from this computer's copy? Your original files are not touched."))return;const r=await fetch("/api/runs/"+run,{method:"DELETE"});r.ok?reset("Deleted."):alert(await fail(r))};
+$("close").onclick=()=>$("dlg").close();$("dlg").onclose=()=>{$("player").pause();$("player").removeAttribute("src");$("player").load()};
+if(run)poll();
+</script></body></html>
