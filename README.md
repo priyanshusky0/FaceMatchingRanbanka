@@ -1,11 +1,13 @@
 # Find the same person across videos
 
-Give it several CCTV videos. It finds the people who appear in more than one of them and shows where, with a match score.
+Give it several CCTV videos. It finds the people who appear in more than one of them and shows where, with a match score and, on the web page, the clearest view of each person.
+
+**Try it: https://facematchingranbanka-web.vercel.app** (works best in Chrome on a computer; choose two or more MP4 videos)
 
 There are two versions in this repository:
 
 - **Web page** in [`web/`](web/): deploys to Vercel. Visitors choose videos and the matching runs in their own browser, so no video is uploaded. Compares faces only.
-- **Full version** in [`crossmatch/`](crossmatch/): runs on your computer. Also follows each person, compares clothing, rejects masks and backs of heads, and reads most DVR formats.
+- **Full version** in [`crossmatch/`](crossmatch/): runs on your computer. Also follows each person, compares clothing, rejects masks and backs of heads, and reads many DVR formats.
 
 Results are candidates for a person to check. They are not proof of identity.
 
@@ -44,17 +46,29 @@ Tests: `pip install -r requirements-dev.txt && pytest`
 
 ## Test results
 
-Public [ChokePoint](https://arma.sourceforge.net/chokepoint/) footage, where the true identity of all 25 people is known. Each row compares two separate recordings.
+### ChokePoint: 25 people whose true identity is known
 
-| Version | Recordings | Matched correctly | Wrong matches |
+Public [ChokePoint](https://arma.sourceforge.net/chokepoint/) footage shows 25 people walking through a doorway, filmed by three cameras. The web page's matching code was run on two separate walks (P1E_S1 and P1E_S3). Each cell is the number of people matched correctly, out of 25:
+
+| | Walk 2, camera 1 | Walk 2, camera 2 | Walk 2, camera 3 |
 |---|---|---|---|
-| Web page | P1E_S1_C1 and P1E_S3_C3 | 23 of 25 | 0 |
-| Web page | P1E_S1_C2 and P1E_S3_C2 | 25 of 25 | 0 |
-| Full version | P1E_S1_C1 and P1E_S3_C3 | 23 of 25 | 0 |
+| **Walk 1, camera 1** | 21 | 25 | 23 |
+| **Walk 1, camera 2** | 21 | 25 | 23 |
+| **Walk 1, camera 3** | 1 | 2 | 3 |
 
-People walk towards the camera one after another in this footage, so it is easier than a crowded or overhead view.
+- **Wrong matches: 0** in all nine comparisons.
+- **When a clear face was found in both videos, 144 of 146 were matched.** Counting everyone, it was 144 of 225.
+- **Main weakness: side views.** In walk 1, camera 3 sees people mostly side-on. A clear face was found for only 3 of 25 people, so the rest could not be matched.
+- **Videos with nobody in common:** 900 random trials, each with 12 people in one video and the other 13 in the second, gave 0 matches. These trials reuse the same 25 people.
+- **Closest wrong pair:** two different people scored 75. A match needs 85.
 
-Inserted-person test: a scene of one person is placed inside a completely different video, then searched for using other footage of the same person. In the bank counter test both parts come from the same recording at different times, which is easier than two separate recordings.
+The full version was tested on one pair (walk 1 camera 1, walk 2 camera 3): 23 of 25 matched, 0 wrong.
+
+This is a small test in good indoor light, with one person at a time. Some of these recordings were also used to set the rule that joins one person's appearances, so it is not fully independent. Expect lower results on real ATM cameras.
+
+### A person inserted into a different video
+
+A scene of one person is placed inside a completely different video, then searched for using other footage of the same person. In the bank counter test both parts come from the same recording at different times, which is easier than two separate recordings.
 
 | Test | Full version | Web page |
 |---|---|---|
@@ -67,8 +81,9 @@ ATM and ChokePoint footage is not included here because of its licence terms.
 
 ## Limits
 
-- It needs a reasonably clear face in both videos. People who are masked, turned away, blurred or very small are missed.
+- It needs a reasonably clear face in both videos. People who are masked, side-on, turned away, blurred or very small are missed.
 - When two people cross, a track can pick up the wrong person's face.
+- One person can still be listed as two when their views differ a lot, for example facing the camera and looking down.
 - Look-alikes can be matched by mistake. Always compare the pictures yourself.
 - The tests are small and do not cover night footage or every camera angle.
 

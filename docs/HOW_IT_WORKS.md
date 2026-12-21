@@ -49,7 +49,10 @@ Someone who faces the camera and later looks down can seem like two people, beca
 - their averaged faces score 80 or more, or
 - their three best frame pairs have an average similarity of 0.42 or more, and their clothing colour is close (15 or less in Lab a and b).
 
-Among 900 pairs of different people in ChokePoint footage, the single best frame pair never went above 0.40. That is a small test, so look-alikes in similar clothes can still be joined by mistake. The same frame test can confirm that a person belongs in a group, but it can never create a match between videos by itself.
+Among 900 pairs of different people in ChokePoint footage, the single best frame pair never went above 0.40. That is a small test, so look-alikes in similar clothes can still be joined by mistake. Groups across videos follow the rule above, with two additions on the web page:
+
+- The frame and clothing test can also confirm that someone belongs in a group. It cannot create a match between videos by itself.
+- An appearance left on its own is added to a group if it scores 85 or more against one member and is never on screen at the same time as that group's person.
 
 The "clearest view" is the frame with the best mix of sharpness, face angle, face size, detection confidence and light.
 
@@ -73,7 +76,8 @@ Vercel cannot run the full version: its models are about 1.1 GB and its upload l
 | | Web page | Full version |
 |---|---|---|
 | Runs on | The visitor's browser | Your computer or a server |
-| Face finder, face model, thresholds, group rule | Same | Same |
+| Face finder, face model, match thresholds | Same | Same |
+| Joining a group | Also allows the two cases described above | Face score of 80 or more against every member from another video |
 | Follows people | By face, plus clothing colour to join one person's appearances in a video | Yes, by body |
 | Uses clothing in the match score | No | Yes |
 | Rejects masks and backs of heads | Only by face confidence, angle and sharpness | Yes, with OpenCLIP |
