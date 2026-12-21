@@ -24,4 +24,3 @@ models/*
 # the web page's own files
 !web/demo/*.mp4
 !web/models/yunet.onnx
-!web/models/adaface_ir_18_half.onnx
