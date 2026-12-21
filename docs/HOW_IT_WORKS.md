@@ -71,7 +71,7 @@ There is no database server and no login, and nothing goes to a cloud service. "
 
 ## Web page or full version?
 
-Vercel cannot run the full version: its models are about 1.1 GB and its upload limit is far smaller than a video. So the web page does the work in the visitor's browser instead.
+The full version needs about 1.1 GB of models, too much for a simple website. So the web page does the work in the visitor's browser instead.
 
 | | Web page | Full version |
 |---|---|---|

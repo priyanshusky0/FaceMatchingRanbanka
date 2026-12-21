@@ -4,45 +4,33 @@ Give it several CCTV videos. It finds the people who appear in more than one of 
 
 **Try it: https://facematchingranbanka-web.vercel.app** (works best in Chrome on a computer; choose two or more MP4 videos)
 
-There are two versions in this repository:
-
-- **Web page** in [`web/`](web/): deploys to Vercel. Visitors choose videos and the matching runs in their own browser, so no video is uploaded. Compares faces only.
-- **Full version** in [`crossmatch/`](crossmatch/): runs on your computer. Also follows each person, compares clothing, rejects masks and backs of heads, and reads many DVR formats.
-
 Results are candidates for a person to check. They are not proof of identity.
 
-**[How it works: the model at every stage, how people are compared, and where things are stored](docs/HOW_IT_WORKS.md)**
+## How to try it
 
-## Put the web page on Vercel
+1. Open the website and choose two or more videos in which faces are clear.
+2. Click **Find the same people**. The first run also downloads a 48 MB face model.
+3. Each person found in more than one video is shown with their clearest view, the times they appear and a match score. Click a picture to open the video at that moment.
 
-1. In Vercel choose **Add New > Project** and import this repository.
-2. Set **Root Directory** to `web`. Leave the framework as **Other**, with no build command.
-3. Deploy. No environment variables are needed.
+The videos are not uploaded. All the work happens in your browser.
 
-To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
+## How it works
 
-The first run downloads a 48 MB face model from the same site and from jsDelivr and checks its SHA-256. It is AdaFace IR-18 with weights stored at half precision (`scripts/shrink_adaface.py`); on 200 test faces its output matched the original with similarity above 0.9999.
+| Step | What happens | Model or method |
+|---|---|---|
+| 1 | Find faces in the video, 3 frames per second | YuNet |
+| 2 | Drop faces that are too small, blurred or turned away | Size, sharpness and angle checks |
+| 3 | Turn each face into 512 numbers that describe it | AdaFace IR-18 |
+| 4 | Join one person's appearances within a video | Face similarity and clothing colour |
+| 5 | Compare people across videos and score them from 0 to 100 | Cosine similarity |
+| 6 | Link two people only if they score 85 or more and each is the other's best match | Fixed rule |
+| 7 | Show the clearest view | Best mix of sharpness, angle, size and light |
 
-## Run the full version
+There is no database. On the website, videos, faces and results stay in browser memory and are gone when the tab closes.
 
-Needs Python 3.12 and FFmpeg.
+This repository also has a **full version** that runs on a computer. It adds person detection (RF-DETR Nano), tracking (ByteTrack), clothing comparison (OSNet-AIN) and mask and helmet checks (OpenCLIP), and reads many DVR formats.
 
-```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/download_models.py        # about 1.1 GB, each file checked by SHA-256
-python -m crossmatch serve               # then open http://127.0.0.1:8100
-```
-
-Or from the command line:
-
-```bash
-python -m crossmatch match camera1.mp4 camera2.mp4 --out result
-```
-
-It has no login, so it only listens on your own computer. Do not expose it to a network as it is.
-
-Tests: `pip install -r requirements-dev.txt && pytest`
+More detail: **[every model, the exact matching rules, and where things are stored](docs/HOW_IT_WORKS.md)**
 
 ## Test results
 
@@ -86,6 +74,31 @@ ATM and ChokePoint footage is not included here because of its licence terms.
 - One person can still be listed as two when their views differ a lot, for example facing the camera and looking down.
 - Look-alikes can be matched by mistake. Always compare the pictures yourself.
 - The tests are small and do not cover night footage or every camera angle.
+
+## Run it on your own computer
+
+**The website version** needs only Python. Run `python web/serve.py`, then open http://127.0.0.1:8123.
+
+**The full version:** needs Python 3.12 and FFmpeg.
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/download_models.py        # about 1.1 GB, each file checked by SHA-256
+python -m crossmatch serve               # then open http://127.0.0.1:8100
+```
+
+Or from the command line:
+
+```bash
+python -m crossmatch match camera1.mp4 camera2.mp4 --out result
+```
+
+It has no login, so it only listens on your own computer. Do not expose it to a network as it is.
+
+Tests: `pip install -r requirements-dev.txt && pytest`
+
+Code: the website is in [`web/`](web/) and the full version is in [`crossmatch/`](crossmatch/).
 
 ## Licences
 
