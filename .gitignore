@@ -22,5 +22,4 @@ models/*
 *.safetensors
 
 # the web page's own files
-!web/demo/*.mp4
 !web/models/yunet.onnx

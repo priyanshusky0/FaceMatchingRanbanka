@@ -17,7 +17,7 @@ Results are candidates for a person to check. They are not proof of identity.
 2. Set **Root Directory** to `web`. Leave the framework as **Other**, with no build command.
 3. Deploy. No environment variables are needed.
 
-"Try it with the demo videos" on the page runs a real match, not a stored result. To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
+To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
 
 The first run downloads a 48 MB face model from the same site and from jsDelivr and checks its SHA-256. It is AdaFace IR-18 with weights stored at half precision (`scripts/shrink_adaface.py`); on 200 test faces its output matched the original with similarity above 0.9999.
 
@@ -54,14 +54,14 @@ Public [ChokePoint](https://arma.sourceforge.net/chokepoint/) footage, where the
 
 People walk towards the camera one after another in this footage, so it is easier than a crowded or overhead view.
 
-Inserted-person test: a scene of one person is placed inside a completely different video, then searched for using another recording of the same person.
+Inserted-person test: a scene of one person is placed inside a completely different video, then searched for using other footage of the same person. In the bank counter test both parts come from the same recording at different times, which is easier than two separate recordings.
 
 | Test | Full version | Web page |
 |---|---|---|
 | Public ATM footage, steep overhead camera | Found in the inserted part, score 95.7 | Not found: no usable face |
 | The same video without the insert | No match, as expected | No match |
-| Animated demo in this repository | Found, score 87.1 | Found, score 94.1 |
-| Animated demo without the insert | No match to her, as expected | No match to her, as expected |
+| Man at a bank counter, inserted into ATM CCTV | Not found: people standing right behind him, so his face was not trusted | Found in the inserted part, score 99.5 |
+| A different man, clearly visible at a different ATM | Not tested | No match, as expected |
 
 ATM and ChokePoint footage is not included here because of its licence terms.
 
@@ -83,6 +83,6 @@ ATM and ChokePoint footage is not included here because of its licence terms.
 | OSNet-AIN | Comparing clothing | MIT. Trained on MSMT17, a research dataset. |
 | OpenCLIP ViT-B/32 | Judging faces | MIT |
 
-Commercial or operational use needs a face model with suitable terms. Model files are downloaded, not included, except YuNet and the half-size AdaFace in `web/models/`. The same non-commercial research limit applies to that AdaFace file. `crossmatch/osnet_ain.py` is adapted from Torchreid; see [THIRD_PARTY.md](THIRD_PARTY.md). The demo clips are from Blender open films; see [credits](web/demo/CREDITS.md).
+Commercial or operational use needs a face model with suitable terms. Model files are downloaded, not included, except YuNet and the half-size AdaFace in `web/models/`. The same non-commercial research limit applies to that AdaFace file. `crossmatch/osnet_ain.py` is adapted from Torchreid; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Face matching handles sensitive personal data. Only use videos you are allowed to process.

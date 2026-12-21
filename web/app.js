@@ -1,7 +1,6 @@
-import { loadModels, getFile, analyse, matchPeople } from "./engine.js";
+import { loadModels, analyse, matchPeople } from "./engine.js";
 
 const $ = id => document.getElementById(id);
-const DEMO = [["demo/original.mp4", "1 original.mp4"], ["demo/different-video-with-insert.mp4", "2 different video with insert.mp4"], ["demo/different-video.mp4", "3 different video.mp4"]];
 let files = [], videos = [];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -21,15 +20,6 @@ $("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"
 $("drop").ondragleave = () => $("drop").classList.remove("over");
 $("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); add(e.dataTransfer.files); };
 $("go").onclick = () => run(files.map(f => ({ name: f.name, url: URL.createObjectURL(f), own: true })));
-$("demo").onclick = async () => {
-  $("demo").disabled = true; $("demo").textContent = "Loading the demo videos…"; $("note").textContent = "";
-  try {
-    const clips = await Promise.all(DEMO.map(async ([path, name], i) =>
-      ({ name, url: URL.createObjectURL(new Blob([await getFile(path, i)], { type: "video/mp4" })), own: true })));
-    $("demoinfo").hidden = false; run(clips);
-  } catch { $("note").textContent = "The demo videos could not be loaded. Check the connection and try again."; }
-  $("demo").disabled = false; $("demo").textContent = "Try it with the demo videos";
-};
 
 async function run(list) {
   videos = list; $("pick").hidden = true; $("work").hidden = false; $("state").textContent = "Loading the face models";
@@ -88,7 +78,7 @@ function show(people, groups, good) {
 function reset(message = "") {
   for (const v of videos) if (v.own) URL.revokeObjectURL(v.url);
   videos = []; files = []; add([]); $("note").textContent = message;
-  $("pick").hidden = false; for (const id of ["work", "out", "demoinfo", "model"]) $(id).hidden = true;
+  $("pick").hidden = false; for (const id of ["work", "out", "model"]) $(id).hidden = true;
 }
 $("again").onclick = () => reset();
 $("close").onclick = () => $("dlg").close();
