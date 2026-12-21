@@ -57,9 +57,10 @@ function card(p) {
   const v = videos[p.video], b = el("button", "person"), img = el("img");
   img.src = p.thumb; img.alt = `Face in ${v.name}`;
   b.append(img, el("span", "", `${v.name}, ${mmss(p.first)} to ${mmss(p.last)}`));
-  b.onclick = () => { const pl = $("player"); pl.onloadedmetadata = () => { pl.currentTime = p.seek; }; pl.src = v.url; $("dlg").showModal(); };
+  b.onclick = () => open(p);
   return b;
 }
+function open(p) { const v = videos[p.video]; const pl = $("player"); pl.onloadedmetadata = () => { pl.currentTime = p.seek; }; pl.src = v.url; $("dlg").showModal(); }
 function show(people, groups, good) {
   const n = groups.length;
   $("count").textContent = good < 2 ? "At least two videos must be readable to compare them" : n === 0 ? "No one was matched across these videos"
@@ -67,13 +68,17 @@ function show(people, groups, good) {
   $("groups").replaceChildren(...groups.map((g, i) => {
     const box = el("div", "group"), d = el("div", "people"), a = String(Math.floor(g.min)), z = String(Math.floor(g.max));
     d.append(...g.members.map(m => card(people[m])));
-    box.append(el("h3", "", `Person ${i + 1}: ${g.videos} videos, match score ${a === z ? z : `${a} to ${z}`} of 100`), d); return box;
+    const p = people[g.best], best = el("button", "best"), img = el("img"), cap = el("span");
+    img.src = p.wide; img.alt = `Clearest view of person ${i + 1}`;
+    cap.append(el("strong", "", "Clearest view"), el("br"), `${videos[p.video].name} at ${mmss(p.seek)}`);
+    best.append(img, cap); best.onclick = () => open(p);
+    box.append(el("h3", "", `Person ${i + 1}: ${g.videos} videos, match score ${a === z ? z : `${a} to ${z}`} of 100`), best, d); return box;
   }));
   const used = new Set(groups.flatMap(g => g.members)), rest = people.filter((_, i) => !used.has(i));
   $("rest").hidden = !rest.length; $("rest").querySelector("summary").textContent = `Not matched to another video (${rest.length})`;
   $("rest").querySelector("div").replaceChildren(...rest.map(card));
   $("out").hidden = false;
-  window.lastResult = { groups, people: people.map(({ thumb, vec, ...p }) => p) };
+  window.lastResult = { groups, people: people.map(({ thumb, wide, pieces, ...p }) => ({ ...p, pieces: pieces.length })) };
 }
 function reset(message = "") {
   for (const v of videos) if (v.own) URL.revokeObjectURL(v.url);

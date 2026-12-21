@@ -37,12 +37,12 @@
       <tr><th>Find faces</th><td>YuNet</td><td>YuNet</td></tr>
       <tr><th>Reject poor faces</th><td>Size, angle and sharpness checks</td><td>The same checks, and OpenCLIP ViT-B/32 for masks, helmets and backs of heads</td></tr>
       <tr><th>Describe a face</th><td>AdaFace IR-18, 512 numbers</td><td>AdaFace IR-18, 512 numbers</td></tr>
-      <tr><th>Describe clothing</th><td>Not used</td><td>OSNet-AIN, 512 numbers</td></tr>
+      <tr><th>Describe clothing</th><td>Colour only, to join one person's appearances</td><td>OSNet-AIN, 512 numbers</td></tr>
       <tr><th>Compare</th><td>Face score</td><td>75% face score, 25% clothing score</td></tr>
       <tr><th>Storage</th><td>Browser memory only</td><td><code>data/runs/</code> on that computer</td></tr>
     </tbody>
   </table></div>
-  <p>Each person in a video is described by the average of their five best faces. Two people in different videos are compared by the angle between those descriptions, turned into a score from 0 to 100. They are linked only at 85 or more, and only when each is the other's best match. A person joins a group only if they score at least 80 against everyone already in it.</p>
+  <p>Each appearance in a video is described by the average of its five best faces. Appearances of one person in the same video are joined when their faces match, or when their three best frames agree and their clothing colour matches. Two people in different videos are compared by the angle between those descriptions, turned into a score from 0 to 100. They are linked only at 85 or more, and only when each is the other's best match. A person joins a group only if they match everyone already in it. The clearest view is the frame with the best mix of sharpness, angle, size and light.</p>
   <p>Covered, turned-away, blurred or very small faces are skipped, so people can be missed. Cameras looking steeply down often show no usable face on this page; the full version copes better with them. Look-alikes can be matched by mistake.</p>
   <p><a href="https://github.com/priyanshusky0/FaceMatchingRanbanka">Source code and full version</a></p>
 </section>

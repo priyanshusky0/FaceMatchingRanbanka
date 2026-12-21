@@ -15,6 +15,7 @@ export const RULE = {
   detScore: 0.8, minEyes: 20, maxPose: 50, minSharp: 25,   // which faces are good enough to compare
   cosRef: 0.356, cosScale: 0.097,                  // cosine -> 0-100 score (same as the full version)
   faceMin: 85, joinMin: 80, topFaces: 5,           // link / group thresholds (same as the full version)
+  frameCos: 0.42, clothes: 15,                     // same person in another pose: three best frame pairs agree, same clothing colour
 };
 export const score = cos => 100 / (1 + Math.exp(-(cos - RULE.cosRef) / RULE.cosScale));
 export const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
@@ -165,7 +166,8 @@ export async function analyse(url, videoIndex, onProgress = () => {}) {
       if (sharp < RULE.minSharp) continue;
       const vec = await embed(a);
       const q = 0.3 * sharp + 0.3 * 100 * Math.exp(-((ang / 45) ** 2)) + 0.25 * Math.min(100, eyes / 0.6) + 0.15 * 100 * f.score;
-      const face = { t, box: f.box, vec, q };
+      const face = { t, box: f.box, vec, q, cloth: clothing(frame, f.box) };
+      const view = q * lighting(a);                 // which frame a person would pick: also well lit
       // same place in the next frames AND still the same face (so a cut to another person starts a new track)
       let best = null, bestCos = 0.4;
       for (const k of tracks) {
@@ -173,9 +175,9 @@ export async function analyse(url, videoIndex, onProgress = () => {}) {
         if (z.t === t || t - z.t > 2.5 * step || iou(z.box, f.box) < 0.1) continue;
         const c = dot(z.vec, vec); if (c > bestCos) { best = k; bestCos = c; }
       }
-      if (!best) tracks.push(best = { faces: [], q: -1 });
+      if (!best) tracks.push(best = { faces: [], view: -1 });
       best.faces.push(face);
-      if (q > best.q) { best.q = q; best.seek = t; best.box = f.box; best.thumb = thumb(frame, f.box); }
+      if (view > best.view) { best.view = view; best.seek = t; best.box = f.box; best.thumb = thumb(frame, f.box); best.wide = wideView(frame, f.box); }
     }
     onProgress((i + 1) / n);
   }
@@ -192,26 +194,70 @@ export function template(faces) {               // quality-weighted mean of the 
   for (const f of top) for (let i = 0; i < out.length; i++) out[i] += f.vec[i] * f.q;
   return unit(out);
 }
-// one person leaves and returns: join tracks whose templates match and that are never on screen together
+const lighting = px => {                         // 1 = well lit face, towards 0 = very dark or washed out
+  let m = 0, n = 0;
+  for (let y = 30; y < 100; y++) for (let x = 25; x < 87; x++) { const i = 4 * (y * 112 + x); m += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; n++; }
+  return Math.exp(-(((m / n - 135) / 70) ** 2));
+};
+function wideView(frame, [x0, y0, x1, y1]) {     // the person, not only the face: head to about the waist or lower
+  const w = x1 - x0, h = y1 - y0, X = Math.max(0, x0 - 1.8 * w), Y = Math.max(0, y0 - 0.9 * h);
+  const W = Math.min(frame.width, x1 + 1.8 * w) - X, H = Math.min(frame.height, y1 + 3.6 * h) - Y, k = Math.min(2, 720 / Math.max(W, H));
+  const c = canvas(Math.round(W * k), Math.round(H * k));
+  c.getContext("2d").drawImage(frame, X, Y, W, H, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.92);
+}
+const box16 = canvas(16, 16);
+function clothing(frame, [x0, y0, x1, y1]) {     // colour (Lab a, b) of the clothes just below the face, or null if out of view
+  const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, X = Math.max(0, cx - 0.8 * w), Y = y1 + 0.25 * h;
+  const W = Math.min(frame.width, cx + 0.8 * w) - X, H = Math.min(frame.height, y1 + 1.25 * h) - Y;
+  if (H < 0.4 * h) return null;
+  const g = ctxOf(box16); g.drawImage(frame, X, Y, W, H, 0, 0, 16, 16);
+  const d = g.getImageData(0, 0, 16, 16).data;
+  const [R, G, B] = [0, 1, 2].map(c => median(Array.from({ length: 256 }, (_, i) => d[4 * i + c])) / 255).map(v => v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92);
+  const f = v => v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116;
+  const fx = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.9505), fy = f(0.2126 * R + 0.7152 * G + 0.0722 * B), fz = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.089);
+  return [500 * (fx - fy), 200 * (fy - fz)];
+}
+const median = v => v.sort((a, b) => a - b)[v.length >> 1];
+// A "piece" is one unbroken appearance. Front view and looking down can average out to different faces, so pieces are also
+// compared frame by frame: the three best frame pairs must agree and the clothing colour must match.
+export function samePerson(a, b) {
+  if (score(dot(a.vec, b.vec)) >= RULE.joinMin) return true;
+  if (!a.cloth || !b.cloth || Math.hypot(a.cloth[0] - b.cloth[0], a.cloth[1] - b.cloth[1]) > RULE.clothes) return false;
+  const top = [];
+  for (const x of a.faces) for (const y of b.faces) top.push(dot(x.vec, y.vec));
+  if (top.length < 3) return false;
+  top.sort((x, y) => y - x);
+  return (top[0] + top[1] + top[2]) / 3 >= RULE.frameCos;
+}
+// one person leaves and returns, or turns away and back: join pieces that match and are never on screen together
 export function mergeTracks(tracks, video) {
-  let ps = tracks.map(k => ({ video, faces: k.faces, q: k.q, seek: k.seek, box: k.box, thumb: k.thumb, vec: template(k.faces) }));
-  for (;;) {
-    let best = null;
-    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
-      const s = score(dot(ps[i].vec, ps[j].vec)), ti = new Set(ps[i].faces.map(f => f.t));
-      if (s >= RULE.faceMin && (!best || s > best.s) && !ps[j].faces.some(f => ti.has(f.t))) best = { i, j, s };
-    }
-    if (!best) break;
-    const [a, b] = [ps[best.i], ps[best.j]], top = a.q >= b.q ? a : b, faces = [...a.faces, ...b.faces].sort((x, y) => x.t - y.t);
-    ps = ps.filter(p => p !== a && p !== b).concat({ video, faces, q: top.q, seek: top.seek, box: top.box, thumb: top.thumb, vec: template(faces) });
+  const pieces = tracks.map(k => {
+    const c = k.faces.map(f => f.cloth).filter(Boolean);
+    return { ...k, vec: template(k.faces), cloth: c.length ? [median(c.map(v => v[0])), median(c.map(v => v[1]))] : null };
+  });
+  const pairs = [];
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++)
+    if (samePerson(pieces[i], pieces[j])) pairs.push([dot(pieces[i].vec, pieces[j].vec), pieces[i], pieces[j]]);
+  let people = pieces.map(p => [p]);
+  for (const [, a, b] of pairs.sort((x, y) => y[0] - x[0])) {
+    const A = people.find(g => g.includes(a)), B = people.find(g => g.includes(b));
+    if (A === B) continue;
+    const times = new Set(A.flatMap(p => p.faces.map(f => f.t)));
+    if (B.some(p => p.faces.some(f => times.has(f.t)))) continue;
+    A.push(...B); people = people.filter(g => g !== B);
   }
-  return ps.filter(p => p.faces.length >= 2)    // one lone frame is too little evidence
-    .map(({ faces, ...p }) => ({ ...p, count: faces.length, first: faces[0].t, last: faces.at(-1).t }));
+  return people.map(g => {
+    const best = g.reduce((x, y) => y.view > x.view ? y : x), t = g.flatMap(p => p.faces.map(f => f.t)).sort((x, y) => x - y);
+    return { video, pieces: g, view: best.view, seek: best.seek, box: best.box, thumb: best.thumb, wide: best.wide, count: t.length, first: t[0], last: t.at(-1) };
+  }).filter(p => p.count >= 2);                  // one lone frame is too little evidence
 }
 
 // ---- across videos: the same rule as crossmatch/match.py, face only ----------------------------------------------
 export function matchPeople(people) {
-  const n = people.length, S = people.map((a, i) => people.map((b, j) => a.video === b.video ? -1 : i === j ? -1 : score(dot(a.vec, b.vec))));
+  const n = people.length, S = people.map(a => people.map(b => a.video === b.video ? -1
+    : Math.max(...a.pieces.flatMap(p => b.pieces.map(q => score(dot(p.vec, q.vec)))))));   // best appearance against best appearance
+  const agree = (x, y) => S[x][y] >= RULE.joinMin || people[x].pieces.some(p => people[y].pieces.some(q => samePerson(p, q)));
   const links = [];
   const best = (i, v) => { let k = -1; for (let j = 0; j < n; j++) if (people[j].video === v && (k < 0 || S[i][j] > S[i][k])) k = j; return k; };
   for (let i = 0; i < n; i++) for (const v of new Set(people.map(p => p.video))) {
@@ -223,10 +269,18 @@ export function matchPeople(people) {
   for (const l of links.sort((x, y) => y.s - x.s)) {
     const A = groups.find(g => g.m.includes(l.a)), B = groups.find(g => g.m.includes(l.b));
     if (A === B) { A.s.push(l.s); continue; }
-    if (!A.m.every(x => B.m.every(y => people[x].video === people[y].video || S[x][y] >= RULE.joinMin))) continue;   // no chaining
+    if (!A.m.every(x => B.m.every(y => people[x].video === people[y].video || agree(x, y)))) continue;   // no chaining
     A.m.push(...B.m); A.s.push(...B.s, l.s); groups = groups.filter(g => g !== B);
   }
+  // a leftover appearance that links strongly to someone in a group, and is never on screen with that group's person, is them too
+  const times = i => people[i].pieces.flatMap(p => p.faces.map(f => f.t));
+  for (const lone of groups.filter(g => g.m.length === 1)) {
+    const [i] = lone.m, together = g => g.m.some(j => people[j].video === people[i].video && times(j).some(t => times(i).includes(t)));
+    const fit = groups.filter(g => g.s.length && !together(g)).map(g => [Math.max(...g.m.map(j => S[i][j])), g]).sort((a, b) => b[0] - a[0])[0];
+    if (fit && fit[0] >= RULE.faceMin) { fit[1].m.push(i); fit[1].s.push(fit[0]); groups = groups.filter(g => g !== lone); }
+  }
   return groups.filter(g => new Set(g.m.map(i => people[i].video)).size > 1)
-    .map(g => ({ members: g.m.sort((a, b) => people[a].video - people[b].video), videos: new Set(g.m.map(i => people[i].video)).size, min: Math.min(...g.s), max: Math.max(...g.s) }))
+    .map(g => ({ members: g.m.sort((a, b) => people[a].video - people[b].video || people[a].first - people[b].first), videos: new Set(g.m.map(i => people[i].video)).size,
+      best: g.m.reduce((x, y) => people[y].view > people[x].view ? y : x), min: Math.min(...g.s), max: Math.max(...g.s) }))
     .sort((a, b) => b.videos - a.videos || b.max - a.max);
 }

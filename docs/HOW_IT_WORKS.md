@@ -42,6 +42,17 @@ All these numbers are in `config.yaml`.
 
 The score measures similarity. It is **not** the probability that two people are the same.
 
+## Joining one person's appearances (web page)
+
+Someone who faces the camera and later looks down can seem like two people, because the averaged faces differ. Two appearances in the same video are joined if they are never on screen together and either:
+
+- their averaged faces score 80 or more, or
+- their three best frame pairs have an average similarity of 0.42 or more, and their clothing colour is close (15 or less in Lab a and b).
+
+Among 900 pairs of different people in ChokePoint footage, the single best frame pair never went above 0.40. That is a small test, so look-alikes in similar clothes can still be joined by mistake. The same frame test can confirm that a person belongs in a group, but it can never create a match between videos by itself.
+
+The "clearest view" is the frame with the best mix of sharpness, face angle, face size, detection confidence and light.
+
 ## Where things are stored
 
 | What | Full version | Web page (`web/`) |
@@ -63,7 +74,8 @@ Vercel cannot run the full version: its models are about 1.1 GB and its upload l
 |---|---|---|
 | Runs on | The visitor's browser | Your computer or a server |
 | Face finder, face model, thresholds, group rule | Same | Same |
-| Follows people, uses clothing | No | Yes |
+| Follows people | By face, plus clothing colour to join one person's appearances in a video | Yes, by body |
+| Uses clothing in the match score | No | Yes |
 | Rejects masks and backs of heads | Only by face confidence, angle and sharpness | Yes, with OpenCLIP |
 | Frames per second | 3 (fewer for videos over 10 minutes) | 5 |
 | Steep overhead cameras | Usually finds no clear face | Works when the face is visible for a moment |
