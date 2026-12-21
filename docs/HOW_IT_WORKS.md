@@ -51,7 +51,7 @@ The score measures similarity. It is **not** the probability that two people are
 | One picture per person | `data/runs/<run id>/people/` | Browser memory |
 | Result (groups, times, scores) | `data/runs/<run id>/run.json` | Browser memory |
 | Face and body vectors | Memory only, gone when the run ends | Browser memory, gone when the tab closes |
-| Models | `models/` | The 96 MB AdaFace file is kept in the browser cache |
+| Models | `models/` | The 48 MB AdaFace file is kept in the browser cache |
 
 There is no database server and no login, and nothing goes to a cloud service. "Delete these videos and faces" removes the whole run folder. The command line writes the same files into the folder given with `--out`.
 

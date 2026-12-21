@@ -12,6 +12,10 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## AdaFace IR-18 (`web/models/adaface_ir_18_half.onnx`)
+
+AdaFace by Minchul Kim and others (https://github.com/mk-minchul/AdaFace, MIT code), ONNX file from https://huggingface.co/yakhyo/uniface-weights, converted to half-precision storage. The weights were trained on WebFace4M: non-commercial research use only.
+
 ## YuNet (`web/models/yunet.onnx`)
 
 From OpenCV Zoo, `face_detection_yunet_2023mar.onnx`.

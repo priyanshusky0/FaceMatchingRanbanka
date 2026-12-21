@@ -5,8 +5,8 @@ import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/o
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 ort.env.logLevel = "error";
 const YUNET = "models/yunet.onnx";
-const ADAFACE = "https://huggingface.co/yakhyo/uniface-weights/resolve/main/adaface_ir_18.onnx";
-const ADAFACE_SHA256 = "6b6a35772fb636cdd4fa86520c1a259d0c41472a76f70f802b351837a00d9870";
+const ADAFACE = "models/adaface_ir_18_half.onnx", ADAFACE_BYTES = 48098545;   // made by scripts/shrink_adaface.py
+const ADAFACE_SHA256 = "db32cbf39439368e760e56592902d1cb50cc14cb996f256c022899efaa3c2dcb";
 
 export const RULE = {
   fps: 3, maxSamples: 1800,                        // frames checked per second; long videos are sampled more thinly
@@ -20,14 +20,21 @@ const unit = v => { const n = Math.sqrt(dot(v, v)) || 1; return v.map(x => x / n
 
 let yunet, adaface;
 async function download(url, onProgress) {
-  const store = globalThis.caches ? await caches.open("face-models-v1") : null;
+  const store = globalThis.caches ? await caches.open("face-models-v2") : null;
+  globalThis.caches?.delete("face-models-v1");
   const hit = await store?.match(url);
-  if (hit) return hit.arrayBuffer();
+  if (hit) { onProgress(1); return hit.arrayBuffer(); }
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Could not download the face model (${r.status}).`);
-  const total = +r.headers.get("content-length") || 96105345, reader = r.body.getReader(), parts = [];
+  const reader = r.body.getReader(), parts = [];
   let got = 0;
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got / total); }
+  for (;;) { 
+    let timer;
+    const stalled = new Promise((_, no) => { timer = setTimeout(() => no(new Error("The download stopped.")), 30000); });
+    const { done, value } = await Promise.race([reader.read(), stalled]).finally(() => clearTimeout(timer));
+    if (done) break;
+    parts.push(value); got += value.length; onProgress(Math.min(1, got / ADAFACE_BYTES));
+  }
   const buf = await new Blob(parts).arrayBuffer();
   const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map(b => b.toString(16).padStart(2, "0")).join("");
   if (hash !== ADAFACE_SHA256) throw new Error("The downloaded face model is damaged or was changed. Reload to try again.");
@@ -35,9 +42,11 @@ async function download(url, onProgress) {
   return buf;
 }
 export async function loadModels(onProgress = () => {}) {
+  const file = adaface ? null : download(ADAFACE, onProgress);
+  file?.catch(() => {});                         // reported below, after the engine has started
   yunet ??= await ort.InferenceSession.create(YUNET, { executionProviders: ["wasm"] });
   if (!adaface) {
-    const buf = await download(ADAFACE, onProgress);
+    const buf = await file;
     if (navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null))
       adaface = await ort.InferenceSession.create(buf.slice(0), { executionProviders: ["webgpu", "wasm"] }).catch(() => null);
     adaface ??= await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });

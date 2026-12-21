@@ -19,7 +19,7 @@ Results are candidates for a person to check. They are not proof of identity.
 
 "Try it with the demo videos" on the page runs a real match, not a stored result. To try it locally, run `python web/serve.py` and open http://127.0.0.1:8123.
 
-The first run downloads the 96 MB face model from Hugging Face and checks its SHA-256.
+The first run downloads a 48 MB face model from the same site and checks its SHA-256. It is AdaFace IR-18 with weights stored at half precision (`scripts/shrink_adaface.py`); on 200 test faces its output matched the original with similarity above 0.9999.
 
 ## Run the full version
 
@@ -83,6 +83,6 @@ ATM and ChokePoint footage is not included here because of its licence terms.
 | OSNet-AIN | Comparing clothing | MIT. Trained on MSMT17, a research dataset. |
 | OpenCLIP ViT-B/32 | Judging faces | MIT |
 
-Commercial or operational use needs a face model with suitable terms. Model files are downloaded, not included, except YuNet in `web/models/`. `crossmatch/osnet_ain.py` is adapted from Torchreid; see [THIRD_PARTY.md](THIRD_PARTY.md). The demo clips are from Blender open films; see [credits](web/demo/CREDITS.md).
+Commercial or operational use needs a face model with suitable terms. Model files are downloaded, not included, except YuNet and the half-size AdaFace in `web/models/`. The same non-commercial research limit applies to that AdaFace file. `crossmatch/osnet_ain.py` is adapted from Torchreid; see [THIRD_PARTY.md](THIRD_PARTY.md). The demo clips are from Blender open films; see [credits](web/demo/CREDITS.md).
 
 Face matching handles sensitive personal data. Only use videos you are allowed to process.

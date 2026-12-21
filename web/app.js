@@ -43,7 +43,10 @@ async function run(list) {
   $("videos").replaceChildren(...rows.map(r => r.li));
   try {
     $("model").hidden = false;
-    await loadModels(f => { $("model").value = f; });
+    await loadModels(f => {
+      $("model").value = f;
+      $("state").textContent = f < 1 ? `Downloading the face model: ${Math.round(48 * f)} of 48 MB. Only needed the first time.` : "Starting the face models";
+    });
     $("model").hidden = true;
   } catch (e) { reset(`The face models could not be loaded. Check the connection and try again. (${e.message})`); return; }
   $("state").textContent = "Looking for faces. Keep this tab open.";
