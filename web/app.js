@@ -1,4 +1,4 @@
-import { loadModels, analyse, matchPeople } from "./engine.js";
+import { loadModels, getFile, analyse, matchPeople } from "./engine.js";
 
 const $ = id => document.getElementById(id);
 const DEMO = [["demo/original.mp4", "1 original.mp4"], ["demo/different-video-with-insert.mp4", "2 different video with insert.mp4"], ["demo/different-video.mp4", "3 different video.mp4"]];
@@ -22,15 +22,13 @@ $("drop").ondragleave = () => $("drop").classList.remove("over");
 $("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); add(e.dataTransfer.files); };
 $("go").onclick = () => run(files.map(f => ({ name: f.name, url: URL.createObjectURL(f), own: true })));
 $("demo").onclick = async () => {
-  $("demo").disabled = true;
+  $("demo").disabled = true; $("demo").textContent = "Loading the demo videos…"; $("note").textContent = "";
   try {
-    const clips = await Promise.all(DEMO.map(async ([url, name]) => {
-      const r = await fetch(url); if (!r.ok) throw new Error(String(r.status));
-      return { name, url: URL.createObjectURL(await r.blob()), own: true };
-    }));
+    const clips = await Promise.all(DEMO.map(async ([path, name], i) =>
+      ({ name, url: URL.createObjectURL(new Blob([await getFile(path, i)], { type: "video/mp4" })), own: true })));
     $("demoinfo").hidden = false; run(clips);
   } catch { $("note").textContent = "The demo videos could not be loaded. Check the connection and try again."; }
-  $("demo").disabled = false;
+  $("demo").disabled = false; $("demo").textContent = "Try it with the demo videos";
 };
 
 async function run(list) {

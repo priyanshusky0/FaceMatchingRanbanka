@@ -6,7 +6,7 @@ ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/di
 ort.env.logLevel = "error";
 const YUNET = "models/yunet.onnx";
 // the same files on two hosts: this site, and jsDelivr reading them from this repository at a fixed commit
-const ADAFACE = ["models/adaface/", "https://cdn.jsdelivr.net/gh/priyanshusky0/FaceMatchingRanbanka@1e0eee9306668f1d27777437a588586ddf9574b2/web/models/adaface/"];
+const HOSTS = ["", "https://cdn.jsdelivr.net/gh/priyanshusky0/FaceMatchingRanbanka@1e0eee9306668f1d27777437a588586ddf9574b2/web/"];
 const ADAFACE_PIECES = 46, ADAFACE_BYTES = 48098545;   // made by scripts/shrink_adaface.py
 const ADAFACE_SHA256 = "db32cbf39439368e760e56592902d1cb50cc14cb996f256c022899efaa3c2dcb";
 
@@ -22,8 +22,8 @@ const unit = v => { const n = Math.sqrt(dot(v, v)) || 1; return v.map(x => x / n
 
 const CACHE = "face-models-v3";
 let yunet, adaface;
-async function piece(i, store, onBytes) {            // one 1 MiB piece: saved copy, or download with up to 8 attempts
-  const name = String(i).padStart(2, "0"), key = ADAFACE[0] + name, hit = await store?.match(key);
+export async function getFile(path, i = 0, store = null, onBytes = () => {}) {   // saved copy, or download with up to 8 attempts
+  const hit = await store?.match(path);
   if (hit) { const b = await hit.arrayBuffer(); onBytes(b.byteLength); return b; }
   for (let attempt = 1; ; attempt++) {
     const stop = new AbortController(), parts = [];
@@ -31,12 +31,12 @@ async function piece(i, store, onBytes) {            // one 1 MiB piece: saved c
     const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 8000); };   // 8 s without data: try the other host
     try {
       alive();
-      const r = await fetch(ADAFACE[(i + attempt) % 2] + name, { signal: stop.signal });
+      const r = await fetch(HOSTS[(i + attempt) % 2] + path, { signal: stop.signal });
       if (!r.ok) throw new Error(`error ${r.status}`);
       const reader = r.body.getReader();
       for (;;) { const { done, value } = await reader.read(); if (done) break; alive(); parts.push(value); got += value.length; onBytes(value.length); }
       const buf = await new Blob(parts).arrayBuffer();
-      await store?.put(key, new Response(buf)).catch(() => {});   // no space: it is simply downloaded again next time
+      await store?.put(path, new Response(buf)).catch(() => {});   // no space: it is simply downloaded again next time
       return buf;
     } catch (e) {
       onBytes(-got);
@@ -50,7 +50,7 @@ async function download(onProgress) {
   for (const old of ["face-models-v1", "face-models-v2"]) globalThis.caches?.delete(old).catch(() => {});
   const out = new Array(ADAFACE_PIECES);
   let next = 0, got = 0;
-  const worker = async () => { while (next < ADAFACE_PIECES) { const i = next++; out[i] = await piece(i, store, n => { got += n; onProgress(Math.min(1, got / ADAFACE_BYTES)); }); } };
+  const worker = async () => { while (next < ADAFACE_PIECES) { const i = next++; out[i] = await getFile(`models/adaface/${String(i).padStart(2, "0")}`, i, store, n => { got += n; onProgress(Math.min(1, got / ADAFACE_BYTES)); }); } };
   await Promise.all([worker(), worker(), worker(), worker()]);
   const buf = await new Blob(out).arrayBuffer();
   const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -60,7 +60,7 @@ async function download(onProgress) {
 export async function loadModels(onProgress = () => {}) {
   const file = adaface ? null : download(onProgress);
   file?.catch(() => {});                         // reported below, after the engine has started
-  yunet ??= await ort.InferenceSession.create(YUNET, { executionProviders: ["wasm"] });
+  yunet ??= await ort.InferenceSession.create(await getFile(YUNET, 1), { executionProviders: ["wasm"] });
   if (!adaface) {
     const buf = await file;
     if (navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null))
